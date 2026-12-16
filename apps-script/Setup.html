@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  :root { --ink: #22303a; --soft: #66737c; --line: #e3e0d8; --mark: #fff1a8; --go: #2e6b4f; --bad: #a33b2b; }
+  * { box-sizing: border-box; }
+  body { font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); margin: 0; padding: 14px 14px 28px; background: #fbfaf6; }
+  h1 { font: 600 17px Georgia, "Times New Roman", serif; margin: 0 0 2px; }
+  .lede { color: var(--soft); margin: 0 0 12px; }
+  .status { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 14px; display: none; }
+  .status b { font-weight: 600; }
+  section { border-top: 1px solid var(--line); padding: 12px 0 4px; }
+  .num { font: italic 600 20px Georgia, serif; color: var(--go); float: left; width: 22px; line-height: 1; }
+  h2 { font-size: 13px; margin: 0 0 6px 24px; }
+  .body { margin-left: 24px; }
+  .how { color: var(--soft); margin: 0 0 8px; }
+  .how kbd { font: inherit; background: var(--mark); padding: 0 3px; border-radius: 2px; }
+  input[type=text], input[type=password], select { width: 100%; font: inherit; padding: 6px 7px; border: 1px solid #cfcac0; border-radius: 4px; background: #fff; }
+  button { font: inherit; padding: 6px 11px; border-radius: 4px; border: 1px solid #b9b3a7; background: #fff; cursor: pointer; margin: 6px 6px 0 0; }
+  button.go { background: var(--go); color: #fff; border-color: var(--go); }
+  button:disabled { opacity: .5; cursor: default; }
+  .apps { display: flex; gap: 6px; margin-bottom: 8px; }
+  .apps label { flex: 1; border: 1px solid #cfcac0; border-radius: 4px; padding: 6px 4px; text-align: center; cursor: pointer; background: #fff; }
+  .apps input { display: none; }
+  .apps label.on { border-color: var(--go); box-shadow: inset 0 0 0 1px var(--go); font-weight: 600; }
+  .row { margin: 8px 0 0; }
+  .row > span { display: block; color: var(--soft); margin-bottom: 3px; }
+  .check { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+  .msg { margin: 6px 0 0; min-height: 1em; }
+  .msg.bad { color: var(--bad); }
+  .msg.ok { color: var(--go); }
+  ul.preview { list-style: none; padding: 0; margin: 8px 0 0; max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  ul.preview li { padding: 5px 8px; border-bottom: 1px solid #f0ede6; }
+  ul.preview li:last-child { border: 0; }
+  ul.preview small { color: var(--soft); display: block; }
+  .tag { font-size: 11px; background: var(--mark); border-radius: 2px; padding: 0 3px; }
+  .hidden { display: none; }
+  footer { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--soft); font-size: 12px; }
+</style>
+</head>
+<body>
+  <h1>Toddle Sync</h1>
+  <p class="lede">Puts your Toddle assignments in the to-do app you already use, and keeps the due dates right when teachers move them.</p>
+
+  <div class="status" id="status"></div>
+
+  <section>
+    <div class="num">1</div>
+    <h2>Your Toddle calendar link</h2>
+    <div class="body">
+      <p class="how">On a computer, open Toddle and go to <kbd>Calendar</kbd> → <kbd>Subscribe</kbd> → <kbd>Others</kbd>, choose <kbd>Class assignments</kbd>, and copy the link. (The phone app doesn't have this.)</p>
+      <input type="text" id="feed" placeholder="Paste the link here" autocomplete="off">
+      <button id="checkFeed">Check it</button>
+      <p class="msg" id="feedMsg"></p>
+    </div>
+  </section>
+
+  <section>
+    <div class="num">2</div>
+    <h2>Your to-do app</h2>
+    <div class="body">
+      <div class="apps" id="apps">
+        <label data-app="todoist"><input type="radio" name="app" value="todoist">Todoist</label>
+        <label data-app="gtasks"><input type="radio" name="app" value="gtasks">Google Tasks</label>
+        <label data-app="notion"><input type="radio" name="app" value="notion">Notion</label>
+      </div>
+      <p class="how hidden" data-for="todoist">In Todoist: <kbd>Settings</kbd> → <kbd>Integrations</kbd> → <kbd>Developer</kbd>, copy your API token and paste it below.</p>
+      <p class="how hidden" data-for="gtasks">Nothing to paste. It uses the Google account this sheet belongs to.</p>
+      <p class="how hidden" data-for="notion">Go to <kbd>notion.so/profile/integrations</kbd>, make a new integration and copy its secret. Then open the database you want your homework in, click <kbd>•••</kbd> → <kbd>Connections</kbd> and add your integration. Columns it needs (Due, Class, Type, Done) get added for you.</p>
+      <div id="tokenRow" class="hidden">
+        <input type="password" id="token" placeholder="Paste your token" autocomplete="off">
+      </div>
+      <button id="connect" disabled>Connect</button>
+      <p class="msg" id="appMsg"></p>
+
+      <div id="placeBox" class="hidden">
+        <label class="row"><span id="placeLabel">Put tasks in</span><select id="place"></select></label>
+        <label class="row" id="layoutRow"><span>Sort them</span><select id="layout"></select></label>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="num">3</div>
+    <h2>Your classes</h2>
+    <div class="body">
+      <p class="how">Toddle's class names are long. Rename them in the <b>Classes</b> tab; what you write there is what shows up in your app. Set <b>High</b> for classes you want nearer the top, or tick <b>Skip</b> to leave one out.</p>
+      <button id="openClasses">Open the Classes tab</button>
+      <label class="row"><span>Task names</span>
+        <select id="titles">
+          <option value="toddle">Keep Toddle's titles</option>
+          <option value="verb">Start with a verb (Finish…, Take…, Submit…)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="testsFirst"> Put tests and quizzes at the top</label>
+      <label class="row"><span>Check Toddle every</span>
+        <select id="every">
+          <option value="2">2 hours</option>
+          <option value="4">4 hours</option>
+          <option value="6">6 hours</option>
+          <option value="12">12 hours</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section>
+    <div class="num">4</div>
+    <h2>Try it</h2>
+    <div class="body">
+      <p class="how">Preview shows what it would add, without touching your app.</p>
+      <button id="preview">Preview</button>
+      <button id="start" class="go">Start syncing</button>
+      <button id="stop" class="hidden">Stop syncing</button>
+      <p class="msg" id="runMsg"></p>
+      <ul class="preview hidden" id="previewList"></ul>
+    </div>
+  </section>
+
+  <footer>
+    It runs in your own Google account. It can see your Toddle calendar link and the one app you connect, and nothing goes anywhere else.
+    Toddle only updates this link about once a day, so a brand-new assignment can take a day to show up.
+    To undo, use <b>Toddle Sync → Remove everything it added</b>.
+  </footer>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let state = null;
+  let app = '';
+
+  const LAYOUTS = {
+    todoist: [['sections', 'A section for each class'], ['projects', 'A project for each class'], ['labels', 'One list, labelled by class']],
+    gtasks: [['one', 'One list, class name in front'], ['lists', 'A separate list for each class']],
+    notion: [],
+  };
+
+  function call(fn, args, ok, msgEl, busyBtn) {
+    if (busyBtn) busyBtn.disabled = true;
+    if (msgEl) say(msgEl, 'Working…');
+    google.script.run
+      .withSuccessHandler((r) => { if (busyBtn) busyBtn.disabled = false; ok(r); })
+      .withFailureHandler((e) => { if (busyBtn) busyBtn.disabled = false; if (msgEl) say(msgEl, e.message, 'bad'); })[fn](...(args || []));
+  }
+
+  function say(el, text, kind) {
+    el.textContent = text;
+    el.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function when(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const mins = Math.round((Date.now() - d) / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + ' min ago';
+    return d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  }
+
+  function showStatus() {
+    const box = $('status');
+    if (!state.lastSync && !state.syncing) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    box.innerHTML = '';
+    const b = document.createElement('b');
+    b.textContent = state.syncing ? 'Syncing every ' + state.settings.every + ' hours.' : 'Not syncing right now.';
+    box.appendChild(b);
+    if (state.lastSync) {
+      box.appendChild(document.createElement('br'));
+      box.appendChild(document.createTextNode('Last run ' + when(state.lastSync) + ': ' + state.lastSummary));
+    }
+    $('start').textContent = state.syncing ? 'Sync now' : 'Start syncing';
+    $('stop').classList.toggle('hidden', !state.syncing);
+  }
+
+  function pickApp(name) {
+    app = name;
+    document.querySelectorAll('.apps label').forEach((l) => l.classList.toggle('on', l.dataset.app === name));
+    document.querySelectorAll('[data-for]').forEach((p) => p.classList.toggle('hidden', p.dataset.for !== name));
+    $('tokenRow').classList.toggle('hidden', name === 'gtasks');
+    $('connect').disabled = false;
+    $('connect').textContent = name === 'gtasks' ? 'Use Google Tasks' : 'Connect';
+    if (state && state.settings.app === name && state.settings.hasToken) $('token').placeholder = 'Connected (' + state.settings.token + '). Paste a new one to change it.';
+    else $('token').placeholder = 'Paste your token';
+  }
+
+  function showPlaces(places) {
+    const sel = $('place');
+    sel.innerHTML = '';
+    const s = state.settings;
+    if (app !== 'notion') {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = app === 'gtasks' ? 'A new list called “School”' : 'A new project called “School”';
+      sel.appendChild(o);
+    }
+    places.forEach((p) => {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.name;
+      sel.appendChild(o);
+    });
+    sel.value = places.some((p) => p.id === s.target) ? s.target : (sel.options[0] ? sel.options[0].value : '');
+    $('placeLabel').textContent = app === 'notion' ? 'Which database' : 'Put tasks in';
+    const lay = $('layout');
+    lay.innerHTML = '';
+    LAYOUTS[app].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; lay.appendChild(o); });
+    $('layoutRow').classList.toggle('hidden', !LAYOUTS[app].length);
+    if (LAYOUTS[app].some(([v]) => v === s.layout)) lay.value = s.layout;
+    $('placeBox').classList.remove('hidden');
+    if (app === 'notion' && !places.length) say($('appMsg'), 'Connected, but Notion isn\'t sharing any databases with it yet. Add your integration to a database (••• → Connections), then press Connect again.', 'bad');
+    saveChoices();
+  }
+
+  function saveChoices() {
+    const sel = $('place');
+    const choice = {
+      target: sel.value,
+      targetName: sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].textContent : '',
+      layout: $('layout').value || state.settings.layout,
+      titles: $('titles').value,
+      testsFirst: $('testsFirst').checked ? 'yes' : 'no',
+      every: $('every').value,
+    };
+    google.script.run.withSuccessHandler((s) => { state.settings = Object.assign(state.settings, s, { token: state.settings.token }); }).saveChoices(choice);
+  }
+
+  $('checkFeed').onclick = () => {
+    const url = $('feed').value.trim();
+    if (!url) return say($('feedMsg'), 'Paste the link first.', 'bad');
+    call('checkFeed', [url], (r) => {
+      say($('feedMsg'), r.assignments
+        ? 'Found ' + r.assignments + ' assignments (' + r.upcoming + ' still to come) across ' + r.classes + ' classes. They\'re in the Classes tab now.'
+        : 'The link works, but there are no assignments in it yet. Make sure you picked Class assignments.', r.assignments ? 'ok' : 'bad');
+    }, $('feedMsg'), $('checkFeed'));
+  };
+
+  document.querySelectorAll('.apps label').forEach((l) => { l.onclick = () => pickApp(l.dataset.app); });
+
+  $('connect').onclick = () => {
+    const token = $('token').value.trim();
+    call('connectApp', [app, token], (places) => {
+      $('token').value = '';
+      if (token) { state.settings.hasToken = true; state.settings.token = '•••• ' + token.slice(-4); }
+      state.settings.app = app;
+      say($('appMsg'), 'Connected.', 'ok');
+      showPlaces(places);
+    }, $('appMsg'), $('connect'));
+  };
+
+  ['place', 'layout', 'titles', 'testsFirst', 'every'].forEach((id) => { $(id).onchange = saveChoices; });
+  $('openClasses').onclick = () => google.script.run.openClassesTab();
+
+  $('preview').onclick = () => call('previewSync', [], (r) => {
+    const list = $('previewList');
+    list.innerHTML = '';
+    if (!r.steps.length) {
+      say($('runMsg'), 'Nothing to add. Everything still to come is already in your app.', 'ok');
+      list.classList.add('hidden');
+      return;
+    }
+    const adds = r.steps.filter((s) => s.kind === 'add').length;
+    say($('runMsg'), adds + ' to add' + (r.steps.length > adds ? ', ' + (r.steps.length - adds) + ' to update' : '') + (r.more ? ' (showing the first 40)' : '') + '.');
+    r.steps.forEach((s) => {
+      const li = document.createElement('li');
+      li.textContent = s.title + ' ';
+      if (s.isTest) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'test'; li.appendChild(t); }
+      const sm = document.createElement('small');
+      sm.textContent = s.className + ' · due ' + s.due + (s.kind === 'update' ? ' (was ' + s.from + ')' : '');
+      li.appendChild(sm);
+      list.appendChild(li);
+    });
+    list.classList.remove('hidden');
+  }, $('runMsg'), $('preview'));
+
+  $('start').onclick = () => {
+    const fn = state.syncing ? 'runSync' : 'startSyncing';
+    call(fn, [], (summary) => {
+      say($('runMsg'), summary + '.', 'ok');
+      $('previewList').classList.add('hidden');
+      load();
+    }, $('runMsg'), $('start'));
+  };
+
+  $('stop').onclick = () => call('stopSyncing', [], () => { say($('runMsg'), 'Stopped. Your tasks are still there.', 'ok'); load(); }, $('runMsg'), $('stop'));
+
+  function load() {
+    google.script.run.withSuccessHandler((s) => {
+      state = s;
+      const st = s.settings;
+      if (st.feedUrl) $('feed').placeholder = 'Saved. Paste a new link to change it.';
+      $('titles').value = st.titles;
+      $('testsFirst').checked = st.testsFirst === 'yes';
+      $('every').value = st.every;
+      if (st.app && !app) {
+        pickApp(st.app);
+        if (st.app === 'gtasks' || st.hasToken) google.script.run.withSuccessHandler(showPlaces).withFailureHandler(() => {}).connectApp(st.app, '');
+      }
+      showStatus();
+    }).setupState();
+  }
+  load();
+</script>
+</body>
+</html>

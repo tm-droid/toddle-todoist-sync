@@ -1,0 +1,25 @@
+name: Check Toddle Sync against the real feed
+
+# Read-only: downloads the Toddle calendar and prints counts. It never
+# writes to Todoist and never prints titles or class names (this repo's
+# logs are public).
+on:
+  push:
+    branches: [claude/toddle-sync-anyone-82mgs5]
+    paths: ["apps-script/**", ".github/workflows/check-feed.yml"]
+  workflow_dispatch: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test apps-script/test/run.js
+      - run: node apps-script/test/check-real-feed.js
+        env:
+          TODDLE_ICS_URL: ${{ secrets.TODDLE_ICS_URL }}
